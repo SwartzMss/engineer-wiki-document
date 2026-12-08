@@ -54,7 +54,7 @@ dist/offline/
 └── INSTALL.md
 ~~~
 
-将整个 dist/offline 目录复制到内网机器，在目标 Python 环境中执行：
+将整个 dist/offline 目录复制到内网机器，进入该目录，在目标 Python 环境中执行：
 
 ~~~bash
 python -m pip install --no-index --find-links=wheelhouse engineer-wiki-document
@@ -134,7 +134,7 @@ python -m pytest
 python scripts/verify_offline_install.py
 ~~~
 
-CI 在 Windows 和 Ubuntu 上测试 Python 3.11 / 3.12，并验证离线 wheelhouse 能在无索引环境中完成安装。
+CI 在 Windows 和 Ubuntu 上测试 Python 3.11 / 3.12，并验证离线 wheelhouse 能在无索引环境中完成安装和 DOCX 解析。
 
 ## 许可证
 
