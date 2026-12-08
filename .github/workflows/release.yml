@@ -1,0 +1,104 @@
+name: Release
+
+on:
+  create:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    if: github.ref_type == 'branch' && startsWith(github.ref_name, 'release-')
+    name: Build \${{ matrix.os }} / Python \${{ matrix.python-version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.11", "3.12", "3.13"]
+    runs-on: \${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: \${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: \${{ matrix.python-version }}
+      - name: Build offline wheelhouse
+        run: python scripts/build_offline.py --output dist/offline
+      - name: Upload offline bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: engineer-wiki-document-\${{ runner.os }}-py\${{ matrix.python-version }}
+          path: dist/offline/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: github.ref_type == 'branch' && startsWith(github.ref_name, 'release-')
+    needs: build
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all platform bundles
+        uses: actions/download-artifact@v4
+        with:
+          pattern: engineer-wiki-document-*
+          path: release-assets
+          merge-multiple: false
+
+      - name: Package release archives
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZIP_DEFLATED, ZipFile
+
+          root = Path("release-assets")
+          bundles = sorted(path for path in root.iterdir() if path.is_dir())
+          if len(bundles) != 6:
+              raise SystemExit(f"Expected 6 platform bundles, found {len(bundles)}")
+
+          for bundle in bundles:
+              archive = root / f"{bundle.name}.zip"
+              with ZipFile(archive, "w", compression=ZIP_DEFLATED) as output:
+                  for path in sorted(bundle.rglob("*")):
+                      if path.is_file():
+                          output.write(path, path.relative_to(bundle))
+              print(f"Created {archive} ({archive.stat().st_size} bytes)")
+          PY
+
+      - name: Resolve release tag
+        id: release_meta
+        env:
+          RELEASE_BRANCH: \${{ github.ref_name }}
+        run: |
+          case "$RELEASE_BRANCH" in
+            release-v*) echo "tag=\${RELEASE_BRANCH#release-}" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unexpected release branch: $RELEASE_BRANCH" >&2; exit 1 ;;
+          esac
+
+      - name: Publish release and attach offline bundles
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: \${{ steps.release_meta.outputs.tag }}
+          target_commitish: \${{ github.sha }}
+          name: Engineer Wiki Document \${{ steps.release_meta.outputs.tag }}
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: true
+          body: |
+            ## Offline installation bundles
+
+            This release contains ready-to-install offline wheelhouses for:
+            - Windows x64: Python 3.11, 3.12, 3.13
+            - Linux x86_64: Python 3.11, 3.12, 3.13
+
+            Each ZIP includes the \`engineer-wiki-document\` wheel, runtime dependency wheels,
+            \`manifest.json\` with SHA-256 checksums, and \`INSTALL.md\`.
+
+            Install from the extracted bundle directory:
+
+            \`\`\`bash
+            python -m pip install --no-index --find-links=wheelhouse engineer-wiki-document
+            \`\`\`
+          files: release-assets/*.zip
