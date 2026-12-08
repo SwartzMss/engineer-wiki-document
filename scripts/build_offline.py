@@ -4,9 +4,11 @@ import argparse
 import hashlib
 import json
 import platform
+import shutil
 import subprocess
 import sys
 import sysconfig
+import tomllib
 from pathlib import Path
 
 
@@ -34,6 +36,16 @@ def main() -> int:
     wheelhouse = output / "wheelhouse"
     wheelhouse.mkdir(parents=True, exist_ok=True)
 
+    # A rebuild must not leave wheels from an older version or another platform.
+    for item in wheelhouse.iterdir():
+        if item.is_dir():
+            shutil.rmtree(item)
+        else:
+            item.unlink()
+
+    with (project_root / "pyproject.toml").open("rb") as stream:
+        package_version = tomllib.load(stream)["project"]["version"]
+
     command = [
         sys.executable,
         "-m",
@@ -53,7 +65,7 @@ def main() -> int:
     manifest = {
         "schema_version": 1,
         "package": "engineer-wiki-document",
-        "package_version": "0.1.0",
+        "package_version": package_version,
         "python_version": platform.python_version(),
         "python_implementation": platform.python_implementation(),
         "python_abi": sys.implementation.cache_tag,
@@ -68,7 +80,7 @@ def main() -> int:
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    install_guide = """# Offline installation
+    install_guide = f"""# Offline installation
 
 Use the same operating system, CPU architecture and Python major/minor version
 recorded in manifest.json.
@@ -76,8 +88,8 @@ recorded in manifest.json.
 Install with:
     python -m pip install --no-index --find-links=wheelhouse engineer-wiki-document
 
-PowerShell (Python 3.11) example:
-    py -3.11 -m pip install --no-index --find-links=wheelhouse engineer-wiki-document
+Windows PowerShell:
+    py -3.{sys.version_info.minor} -m pip install --no-index --find-links=wheelhouse engineer-wiki-document
 """
     (output / "INSTALL.md").write_text(install_guide, encoding="utf-8")
     print(f"Offline bundle created: {output}")
