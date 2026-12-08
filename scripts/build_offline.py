@@ -85,10 +85,12 @@ def main() -> int:
 Use the same operating system, CPU architecture and Python major/minor version
 recorded in manifest.json.
 
-Install with:
+Run the install command from this directory (the directory containing wheelhouse):
+
     python -m pip install --no-index --find-links=wheelhouse engineer-wiki-document
 
 Windows PowerShell:
+
     py -3.{sys.version_info.minor} -m pip install --no-index --find-links=wheelhouse engineer-wiki-document
 """
     (output / "INSTALL.md").write_text(install_guide, encoding="utf-8")
