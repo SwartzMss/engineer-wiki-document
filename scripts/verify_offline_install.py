@@ -48,11 +48,23 @@ def main() -> int:
             [str(python), "-m", "engineer_wiki_document", "--help"],
             check=True,
         )
+        smoke_test = (
+            "from io import BytesIO; "
+            "from docx import Document; "
+            "from engineer_wiki_document import parse_document_bytes; "
+            "document = Document(); "
+            "document.add_paragraph('offline smoke test'); "
+            "stream = BytesIO(); "
+            "document.save(stream); "
+            "parsed = parse_document_bytes(stream.getvalue(), 'offline.docx'); "
+            "assert parsed['blocks'][0]['text'] == 'offline smoke test'"
+        )
+        subprocess.run([str(python), "-c", smoke_test], check=True)
         subprocess.run(
             [str(python), "-m", "pip", "check"],
             check=True,
         )
-    print("Offline wheelhouse installation verified.")
+    print("Offline wheelhouse installation and DOCX parsing verified.")
     return 0
 
 
