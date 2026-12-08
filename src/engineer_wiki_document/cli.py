@@ -12,6 +12,19 @@ from . import __version__
 from .parser import DocumentParserError, parse_document_path, search_document
 
 
+def _configure_utf8_streams() -> None:
+    """Keep Chinese CLI output usable on Windows consoles with legacy encodings."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
+        try:
+            reconfigure(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):
+            # Test capture streams and some embedded hosts do not allow reconfiguration.
+            pass
+
+
 def _emit(payload: Any, output: str | None) -> None:
     rendered = json.dumps(payload, ensure_ascii=False, indent=2)
     if output:
@@ -44,6 +57,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    _configure_utf8_streams()
     args = _build_parser().parse_args(argv)
     try:
         parsed = parse_document_path(
