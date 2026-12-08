@@ -66,7 +66,7 @@ Windows PowerShell：
 py -3.11 -m pip install --no-index --find-links=wheelhouse engineer-wiki-document
 ~~~
 
-离线包中的 lxml 是平台相关的二进制 Wheel，因此不要把 Windows 的 wheelhouse 用于 Linux，反之亦然。Python 主次版本也应匹配。CI 会为 Windows / Linux、Python 3.11 / 3.12 分别构建离线包，可在 GitHub Actions 的 Workflow Artifacts 中下载对应产物。
+离线包中的 lxml 是平台相关的二进制 Wheel，因此不要把 Windows 的 wheelhouse 用于 Linux，反之亦然。Python 主次版本也应匹配。CI 会为 Windows / Linux、Python 3.11 / 3.12 / 3.13 分别构建离线包，可在 GitHub Actions 的 Workflow Artifacts 中下载对应产物。
 
 离线安装不需要 Git、网络或额外的解析脚本；wheelhouse 已包含本工具及全部运行时依赖。不要将 dist/offline 中的 Wheels 混合不同平台的产物。
 
@@ -134,7 +134,7 @@ python -m pytest
 python scripts/verify_offline_install.py
 ~~~
 
-CI 在 Windows 和 Ubuntu 上测试 Python 3.11 / 3.12，并验证离线 wheelhouse 能在无索引环境中完成安装和 DOCX 解析。
+CI 在 Windows 和 Ubuntu 上测试 Python 3.11 / 3.12 / 3.13，并验证离线 wheelhouse 能在无索引环境中完成安装和 DOCX 解析。
 
 ## 许可证
 
