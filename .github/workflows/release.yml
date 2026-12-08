@@ -1,14 +1,17 @@
 name: Release
 
 on:
-  create:
+  push:
+    branches: [main]
+    paths:
+      - "releases/**"
 
 permissions:
   contents: write
 
 jobs:
   build:
-    if: github.ref_type == 'branch' && startsWith(github.ref_name, 'release-')
+    if: startsWith(github.event.head_commit.message, 'release: v')
     name: Build ${{ matrix.os }} / Python ${{ matrix.python-version }}
     strategy:
       fail-fast: false
@@ -34,11 +37,15 @@ jobs:
           retention-days: 7
 
   publish:
-    if: github.ref_type == 'branch' && startsWith(github.ref_name, 'release-')
+    if: startsWith(github.event.head_commit.message, 'release: v')
     needs: build
     name: Publish GitHub Release
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
       - name: Download all platform bundles
         uses: actions/download-artifact@v4
         with:
@@ -69,12 +76,14 @@ jobs:
       - name: Resolve release tag
         id: release_meta
         env:
-          RELEASE_BRANCH: ${{ github.ref_name }}
+          RELEASE_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          case "$RELEASE_BRANCH" in
-            release-v*) echo "tag=${RELEASE_BRANCH#release-}" >> "$GITHUB_OUTPUT" ;;
-            *) echo "Unexpected release branch: $RELEASE_BRANCH" >&2; exit 1 ;;
+          TAG="${RELEASE_MESSAGE#release: }"
+          case "$TAG" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "Expected commit message 'release: vX.Y.Z', got: $RELEASE_MESSAGE" >&2; exit 1 ;;
           esac
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Publish release and attach offline bundles
         uses: softprops/action-gh-release@v2
@@ -82,23 +91,8 @@ jobs:
           tag_name: ${{ steps.release_meta.outputs.tag }}
           target_commitish: ${{ github.sha }}
           name: Engineer Wiki Document ${{ steps.release_meta.outputs.tag }}
-          generate_release_notes: true
+          body_path: releases/${{ steps.release_meta.outputs.tag }}.md
           draft: false
           prerelease: false
           fail_on_unmatched_files: true
-          body: |
-            ## Offline installation bundles
-
-            This release contains ready-to-install offline wheelhouses for:
-            - Windows x64: Python 3.11, 3.12, 3.13
-            - Linux x86_64: Python 3.11, 3.12, 3.13
-
-            Each ZIP includes the `engineer-wiki-document` wheel, runtime dependency wheels,
-            `manifest.json` with SHA-256 checksums, and `INSTALL.md`.
-
-            Install from the extracted bundle directory:
-
-            ```bash
-            python -m pip install --no-index --find-links=wheelhouse engineer-wiki-document
-            ```
           files: release-assets/*.zip
